@@ -200,6 +200,21 @@ tr:hover {
     z-index: 1;
 }
 
+/* Completed task style */
+.task-status-completed {
+    background: linear-gradient(135deg, #ffd700, #daa520) !important;
+}
+
+/* Added task style */
+.task-bar.added-task {
+    border: 2px solid #28a745 !important;
+}
+
+/* Removed task style */
+.task-bar.removed-task {
+    border: 2px solid #dc3545 !important;
+}
+
 .task-label {
     color: white;
     font-size: 10px;

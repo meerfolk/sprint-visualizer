@@ -1,15 +1,32 @@
-import { ProcessedWorkloadData } from '../use-cases/getWorkloadData';
+import { ProcessedWorkloadData } from "../use-cases/getWorkloadData";
 
-export function generateWorkloadTable(workloadData: ProcessedWorkloadData): string {
+function getTaskStatusClass(status: string): string {
+  // Map status to CSS class
+  const statusMap: Record<string, string> = {
+    "Готово к релизу": "task-status-completed",
+    Пилот: "task-status-completed",
+    Завершено: "task-status-completed",
+    // Add more status mappings here as needed
+  };
+
+  return statusMap[status] || "";
+}
+
+export function generateWorkloadTable(
+  workloadData: ProcessedWorkloadData & { addedTasks?: any[]; removedTasks?: any[] },
+): string {
   const entries = Object.entries(workloadData);
 
   // Calculate totals
-  const totals = entries.reduce((acc, [name, data]) => {
-    acc.test += data.testWorkload || 0;
-    acc.develop += data.developWorkload || 0;
-    acc.total += data.totalWorkload || 0;
-    return acc;
-  }, { test: 0, develop: 0, total: 0 });
+  const totals = entries.reduce(
+    (acc, [name, data]) => {
+      acc.test += data.testWorkload || 0;
+      acc.develop += data.developWorkload || 0;
+      acc.total += data.totalWorkload || 0;
+      return acc;
+    },
+    { test: 0, develop: 0, total: 0 },
+  );
 
   let html = `
     <div class="stats">
@@ -55,13 +72,27 @@ export function generateWorkloadTable(workloadData: ProcessedWorkloadData): stri
     data.tasks.forEach((task, index) => {
       const taskWidth = (task.developWorkload + task.testWorkload) * 100; // Scale factor for visibility
       if (taskWidth > 0) {
+        const statusClass = getTaskStatusClass(task.status);
+
+        // Check if task is added or removed
+        const isAddedTask = workloadData.addedTasks?.some(addedTask => addedTask.taskKey === task.taskKey);
+        const isRemovedTask = workloadData.removedTasks?.some(removedTask => removedTask.taskKey === task.taskKey);
+
+        let changeClass = '';
+        if (isAddedTask) {
+          changeClass = 'added-task';
+        } else if (isRemovedTask) {
+          changeClass = 'removed-task';
+        }
+
         html += `
-          <div class="task-bar"
+          <div class="task-bar ${statusClass} ${changeClass}"
                style="width: ${taskWidth}px;"
                data-task-key="${task.taskKey}"
                data-summary="${task.summary}"
                data-develop-workload="${task.developWorkload}"
                data-test-workload="${task.testWorkload}"
+               data-status="${task.status}"
                onclick="showTaskDetails(this)">
             <span class="task-label">${task.taskKey}</span>
           </div>
@@ -85,39 +116,14 @@ export function generateWorkloadTable(workloadData: ProcessedWorkloadData): stri
         <h3 id="modal-task-key"></h3>
         <p id="modal-summary"></p>
         <div class="task-stats">
+          <div>Status: <span id="modal-status"></span></div>
           <div>Development Workload: <span id="modal-develop-workload"></span></div>
           <div>Test Workload: <span id="modal-test-workload"></span></div>
         </div>
       </div>
     </div>
 
-    <script>
-      function showTaskDetails(taskElement) {
-        const taskKey = taskElement.getAttribute('data-task-key');
-        const summary = taskElement.getAttribute('data-summary');
-        const developWorkload = taskElement.getAttribute('data-develop-workload');
-        const testWorkload = taskElement.getAttribute('data-test-workload');
-
-        document.getElementById('modal-task-key').textContent = taskKey;
-        document.getElementById('modal-summary').textContent = summary;
-        document.getElementById('modal-develop-workload').textContent = developWorkload;
-        document.getElementById('modal-test-workload').textContent = testWorkload;
-
-        document.getElementById('task-modal').style.display = 'block';
-      }
-
-      function closeTaskModal() {
-        document.getElementById('task-modal').style.display = 'none';
-      }
-
-      // Close modal when clicking outside
-      window.onclick = function(event) {
-        const modal = document.getElementById('task-modal');
-        if (event.target === modal) {
-          closeTaskModal();
-        }
-      }
-    </script>
+    <script src="workloadTableScript.js"></script>
   `;
 
   return html;
