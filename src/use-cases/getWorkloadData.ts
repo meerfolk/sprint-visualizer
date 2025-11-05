@@ -27,11 +27,11 @@ export interface ProcessedWorkloadData {
     developWorkload: number;
     totalWorkload: number;
     availableWorkload: number;
-    tasks: Task[];
+    tasks: { [taskId: string]: Task };
   };
 }
 
-export function getWorkloadData(showChanges: boolean = false): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
+export function getWorkloadData(showChanges: boolean = true): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
   const resultPath = path.join(process.cwd(), "result.json");
   const result1Path = path.join(process.cwd(), "result1.json");
 
@@ -46,12 +46,20 @@ export function getWorkloadData(showChanges: boolean = false): ProcessedWorkload
   const processedData: ProcessedWorkloadData = {};
 
   Object.entries(newRawData).forEach(([name, memberData]) => {
+    // Convert tasks array to object with taskKey as key
+    const tasksObject: { [taskId: string]: Task } = {};
+    if (memberData.tasks) {
+      memberData.tasks.forEach(task => {
+        tasksObject[task.taskKey] = task;
+      });
+    }
+
     processedData[name] = {
       testWorkload: memberData.testWorkload || 0,
       developWorkload: memberData.developWorkload || 0,
       totalWorkload: memberData.totalWorkload || 0,
       availableWorkload: memberData.avaliableWorkload || 0,
-      tasks: memberData.tasks || [],
+      tasks: tasksObject,
     };
   });
 
@@ -84,11 +92,7 @@ export function getWorkloadData(showChanges: boolean = false): ProcessedWorkload
       !allNewTasks.some(newTask => newTask.taskKey === baseTask.taskKey)
     );
 
-    return {
-      ...processedData,
-      addedTasks,
-      removedTasks
-    };
+    return Object.assign(processedData, { addedTasks, removedTasks });
   }
 
   return processedData;

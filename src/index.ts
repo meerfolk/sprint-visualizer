@@ -31,8 +31,7 @@ fastify.get("/health", async (request, reply) => {
 });
 
 fastify.get("/workload", async (request, reply) => {
-  const showChanges = (request.query as any)?.showChanges === "true";
-  const workloadData = getWorkloadData(showChanges);
+  const workloadData = getWorkloadData();
 
   // Check if it's an HTMX request
   const isHtmxRequest = request.headers["hx-request"] === "true";

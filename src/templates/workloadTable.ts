@@ -52,6 +52,10 @@ export function generateWorkloadTable(
   `;
 
   entries.forEach(([name, data]) => {
+    if (['addedTasks', 'removedTasks'].includes(name)) {
+      return;
+    }
+
     const availableWidth = data.availableWorkload || 10; // Default to 10 if not available
 
     html += `
@@ -69,7 +73,7 @@ export function generateWorkloadTable(
     `;
 
     // Add task bars
-    data.tasks.forEach((task, index) => {
+    Object.values(data.tasks).forEach((task, index) => {
       const taskWidth = (task.developWorkload + task.testWorkload) * 100; // Scale factor for visibility
       if (taskWidth > 0) {
         const statusClass = getTaskStatusClass(task.status);
