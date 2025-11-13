@@ -31,6 +31,15 @@ export interface ProcessedWorkloadData {
   };
 }
 
+export interface SprintComparisonData {
+  base: ProcessedWorkloadData;
+  new: ProcessedWorkloadData;
+  changes: {
+    added: Task[];
+    removed: Task[];
+  };
+}
+
 export function getWorkloadData(
   showChanges: boolean = true,
 ): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
@@ -112,4 +121,91 @@ export function getWorkloadData(
   }
 
   return processedData;
+}
+
+export function getSprintComparison(): SprintComparisonData {
+  const sprintPath = path.join(process.cwd(), "sprint.json");
+
+  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
+  let { new: newRawData, base: baseRawData } = sprintRawData as {
+    new?: WorkloadData;
+    base: WorkloadData;
+  };
+
+  if (!newRawData) {
+    newRawData = baseRawData;
+  }
+
+  // Process base data
+  const baseProcessedData: ProcessedWorkloadData = {};
+  Object.entries(baseRawData).forEach(([name, memberData]) => {
+    const tasksObject: { [taskId: string]: Task } = {};
+    if (memberData.tasks) {
+      memberData.tasks.forEach((task) => {
+        tasksObject[task.taskKey] = task;
+      });
+    }
+
+    baseProcessedData[name] = {
+      testWorkload: memberData.testWorkload || 0,
+      developWorkload: memberData.developWorkload || 0,
+      totalWorkload: memberData.totalWorkload || 0,
+      availableWorkload: memberData.avaliableWorkload || 0,
+      tasks: tasksObject,
+    };
+  });
+
+  // Process new data
+  const newProcessedData: ProcessedWorkloadData = {};
+  Object.entries(newRawData).forEach(([name, memberData]) => {
+    const tasksObject: { [taskId: string]: Task } = {};
+    if (memberData.tasks) {
+      memberData.tasks.forEach((task) => {
+        tasksObject[task.taskKey] = task;
+      });
+    }
+
+    newProcessedData[name] = {
+      testWorkload: memberData.testWorkload || 0,
+      developWorkload: memberData.developWorkload || 0,
+      totalWorkload: memberData.totalWorkload || 0,
+      availableWorkload: memberData.avaliableWorkload || 0,
+      tasks: tasksObject,
+    };
+  });
+
+  // Calculate changes
+  const allBaseTasks: Task[] = [];
+  const allNewTasks: Task[] = [];
+
+  Object.values(baseRawData).forEach((memberData) => {
+    if (memberData.tasks) {
+      allBaseTasks.push(...memberData.tasks);
+    }
+  });
+
+  Object.values(newRawData).forEach((memberData) => {
+    if (memberData.tasks) {
+      allNewTasks.push(...memberData.tasks);
+    }
+  });
+
+  const addedTasks = allNewTasks.filter(
+    (newTask) =>
+      !allBaseTasks.some((baseTask) => baseTask.taskKey === newTask.taskKey),
+  );
+
+  const removedTasks = allBaseTasks.filter(
+    (baseTask) =>
+      !allNewTasks.some((newTask) => newTask.taskKey === baseTask.taskKey),
+  );
+
+  return {
+    base: baseProcessedData,
+    new: newProcessedData,
+    changes: {
+      added: addedTasks,
+      removed: removedTasks,
+    },
+  };
 }

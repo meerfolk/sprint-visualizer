@@ -1,8 +1,8 @@
 import Fastify from "fastify";
 import { getConfig } from "./config";
-import { getWorkloadData } from "./use-cases/getWorkloadData";
+import { getWorkloadData, getSprintComparison } from "./use-cases/getWorkloadData";
 import { errorHandler } from "./plugins/errorHandler";
-import { generateWorkloadTable } from "./templates/workloadTable";
+import { generateWorkloadTable, generateSprintComparisonTable } from "./templates/workloadTable";
 import fastifyStatic from "@fastify/static";
 import * as path from "path";
 
@@ -25,6 +25,12 @@ fastify.register(fastifyStatic, {
 fastify.get("/", async (request, reply) => {
   const workloadData = getWorkloadData();
   const html = generateWorkloadTable(workloadData);
+  return reply.type("text/html").send(html);
+});
+
+fastify.get("/comparison", async (request, reply) => {
+  const comparisonData = getSprintComparison();
+  const html = generateSprintComparisonTable(comparisonData);
   return reply.type("text/html").send(html);
 });
 
