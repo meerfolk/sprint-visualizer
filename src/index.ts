@@ -23,27 +23,15 @@ fastify.register(fastifyStatic, {
 });
 
 fastify.get("/", async (request, reply) => {
-  return reply.sendFile("index.html");
+  const workloadData = getWorkloadData();
+  const html = generateWorkloadTable(workloadData);
+  return reply.type("text/html").send(html);
 });
 
 fastify.get("/health", async (request, reply) => {
   return { status: "ok", timestamp: new Date().toISOString() };
 });
 
-fastify.get("/workload", async (request, reply) => {
-  const workloadData = getWorkloadData();
-
-  // Check if it's an HTMX request
-  const isHtmxRequest = request.headers["hx-request"] === "true";
-
-  if (isHtmxRequest) {
-    // Return HTML for HTMX
-    return generateWorkloadTable(workloadData);
-  }
-
-  // Return JSON for regular requests
-  return workloadData;
-});
 
 const start = async () => {
   try {

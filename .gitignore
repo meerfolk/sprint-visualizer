@@ -44,4 +44,4 @@ Thumbs.db
 # TypeScript cache
 *.tsbuildinfo
 
-result*
+sprint.json

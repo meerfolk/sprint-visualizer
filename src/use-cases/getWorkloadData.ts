@@ -31,29 +31,37 @@ export interface ProcessedWorkloadData {
   };
 }
 
-export function getWorkloadData(showChanges: boolean = true): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
-  const resultPath = path.join(process.cwd(), "result.json");
-  const result1Path = path.join(process.cwd(), "result1.json");
+export function getWorkloadData(
+  showChanges: boolean = true,
+): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
+  const sprintPath = path.join(process.cwd(), "sprint.json");
 
-  // Read base data from result.json
-  const baseData = fs.readFileSync(resultPath, "utf8");
-  const baseRawData: WorkloadData = JSON.parse(baseData);
+  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
+  let { new: newRawData, base: baseRawData } = sprintRawData as {
+    new?: WorkloadData;
+    base: WorkloadData;
+  };
 
-  // Read new data from result1.json
-  const newData = fs.readFileSync(result1Path, "utf8");
-  const newRawData: WorkloadData = JSON.parse(newData);
+  if (!newRawData) {
+    newRawData = baseRawData;
+  }
 
   const processedData: ProcessedWorkloadData = {};
+
+  const taskMap: Map<string, Set<string>> = new Map();
 
   Object.entries(newRawData).forEach(([name, memberData]) => {
     // Convert tasks array to object with taskKey as key
     const tasksObject: { [taskId: string]: Task } = {};
+    const taskMapSet = new Set<string>();
     if (memberData.tasks) {
-      memberData.tasks.forEach(task => {
+      memberData.tasks.forEach((task) => {
+        taskMapSet.add(task.taskKey);
         tasksObject[task.taskKey] = task;
       });
     }
 
+    taskMap.set(name, taskMapSet);
     processedData[name] = {
       testWorkload: memberData.testWorkload || 0,
       developWorkload: memberData.developWorkload || 0,
@@ -69,27 +77,35 @@ export function getWorkloadData(showChanges: boolean = true): ProcessedWorkloadD
     const allNewTasks: Task[] = [];
 
     // Collect all tasks from base data
-    Object.values(baseRawData).forEach(memberData => {
+    Object.entries(baseRawData).forEach(([name, memberData]) => {
       if (memberData.tasks) {
+        // memberData.tasks.forEach((task) => {
+        //   const set = taskMap.get(name);
+        //   if (set && !set.has(task.taskKey)) {
+        //     processedData[name].tasks[task.taskKey] = task;
+        //   }
+        // });
         allBaseTasks.push(...memberData.tasks);
       }
     });
 
     // Collect all tasks from new data
-    Object.values(newRawData).forEach(memberData => {
+    Object.values(newRawData).forEach((memberData) => {
       if (memberData.tasks) {
         allNewTasks.push(...memberData.tasks);
       }
     });
 
     // Find added tasks (in new data but not in base data)
-    const addedTasks = allNewTasks.filter(newTask =>
-      !allBaseTasks.some(baseTask => baseTask.taskKey === newTask.taskKey)
+    const addedTasks = allNewTasks.filter(
+      (newTask) =>
+        !allBaseTasks.some((baseTask) => baseTask.taskKey === newTask.taskKey),
     );
 
     // Find removed tasks (in base data but not in new data)
-    const removedTasks = allBaseTasks.filter(baseTask =>
-      !allNewTasks.some(newTask => newTask.taskKey === baseTask.taskKey)
+    const removedTasks = allBaseTasks.filter(
+      (baseTask) =>
+        !allNewTasks.some((newTask) => newTask.taskKey === baseTask.taskKey),
     );
 
     return Object.assign(processedData, { addedTasks, removedTasks });

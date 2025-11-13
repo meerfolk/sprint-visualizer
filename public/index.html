@@ -3,44 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Team Workload Dashboard</title>
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-    <link rel="stylesheet" href="/styles.css">
+    <title>Redirecting...</title>
+    <meta http-equiv="refresh" content="0; url=/">
 </head>
 <body>
-    <div class="container">
-        <h1>📊 Team Workload Dashboard</h1>
-
-        <div class="controls">
-            <div>
-                <button class="refresh-btn" hx-get="/workload" hx-target="#workload-table" hx-indicator="#loading">
-                    🔄 Refresh Data
-                </button>
-            </div>
-            <div id="last-updated">Last updated: <span id="timestamp">Loading...</span></div>
-        </div>
-
-        <div id="loading" class="htmx-indicator loading">
-            Loading workload data...
-        </div>
-
-        <div id="workload-table" hx-get="/workload" hx-trigger="load">
-            <!-- Workload data will be loaded here -->
-        </div>
-    </div>
-
-    <script>
-        // Update timestamp when data is loaded
-        document.addEventListener('htmx:afterSwap', function(event) {
-            if (event.detail.target.id === 'workload-table') {
-                document.getElementById('timestamp').textContent = new Date().toLocaleString();
-            }
-        });
-
-        // Auto-refresh every 30 seconds
-        setInterval(function() {
-            htmx.trigger('#workload-table', 'refresh');
-        }, 30000);
-    </script>
+    <p>Redirecting to Team Workload Dashboard...</p>
 </body>
 </html>
