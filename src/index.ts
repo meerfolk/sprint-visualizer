@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import { getConfig } from "./config";
 import { getWorkloadData, getSprintComparison } from "./use-cases/getWorkloadData";
 import { errorHandler } from "./plugins/errorHandler";
-import { generateWorkloadTable, generateSprintComparisonTable } from "./templates/workloadTable";
+import { generateSprintComparisonTable } from "./templates/workloadTable";
 import fastifyStatic from "@fastify/static";
 import * as path from "path";
 
