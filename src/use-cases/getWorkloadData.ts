@@ -1,16 +1,23 @@
 import * as fs from "fs";
 import * as path from "path";
 
+export enum TaskType {
+  BASE = "base",
+  NEW = "new",
+  REMOVED = "removed",
+}
+
 export interface Task {
   taskKey: string;
   summary: string;
   developWorkload: number;
   testWorkload: number;
   status: string;
+  type: TaskType;
 }
 
 export interface TeamMember {
-  avaliableWorkload: number;
+  availableWorkload: number;
   testWorkload: number;
   developWorkload: number;
   totalWorkload: number;
@@ -22,74 +29,100 @@ export interface WorkloadData {
 }
 
 export interface ProcessedWorkloadData {
-  [name: string]: {
-    testWorkload: number;
-    developWorkload: number;
-    totalWorkload: number;
-    availableWorkload: number;
-    tasks: Task[];
-  };
+  [name: string]: TeamMember;
 }
 
-export function getWorkloadData(showChanges: boolean = false): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
-  const resultPath = path.join(process.cwd(), "result.json");
-  const result1Path = path.join(process.cwd(), "result1.json");
+export interface SprintComparisonData {
+  base: ProcessedWorkloadData;
+  new: ProcessedWorkloadData;
+}
 
-  // Read base data from result.json
-  const baseData = fs.readFileSync(resultPath, "utf8");
-  const baseRawData: WorkloadData = JSON.parse(baseData);
+export function getWorkloadData(
+  showChanges: boolean = true,
+): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
+  const sprintPath = path.join(process.cwd(), "sprint.json");
 
-  // Read new data from result1.json
-  const newData = fs.readFileSync(result1Path, "utf8");
-  const newRawData: WorkloadData = JSON.parse(newData);
+  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
+  let { new: newRawData, base: baseRawData } = sprintRawData as {
+    new?: WorkloadData;
+    base: WorkloadData;
+  };
+
+  if (!newRawData) {
+    newRawData = baseRawData;
+  }
 
   const processedData: ProcessedWorkloadData = {};
 
+  const newTaskMap: Map<string, Set<string>> = new Map();
+  const baseTaskMap: Map<string, Set<string>> = new Map();
+
   Object.entries(newRawData).forEach(([name, memberData]) => {
-    processedData[name] = {
-      testWorkload: memberData.testWorkload || 0,
-      developWorkload: memberData.developWorkload || 0,
-      totalWorkload: memberData.totalWorkload || 0,
-      availableWorkload: memberData.avaliableWorkload || 0,
-      tasks: memberData.tasks || [],
-    };
+    // Convert tasks array to object with taskKey as key
+    const tasksObject: { [taskId: string]: Task } = {};
+    const taskMapSet = new Set<string>();
+    if (memberData.tasks) {
+      memberData.tasks.forEach((task) => {
+        taskMapSet.add(task.taskKey);
+        tasksObject[task.taskKey] = task;
+      });
+    }
+
+    newTaskMap.set(name, taskMapSet);
+    processedData[name] = memberData;
   });
 
-  if (showChanges) {
-    // Compare tasks between base and new data
-    const allBaseTasks: Task[] = [];
-    const allNewTasks: Task[] = [];
+  Object.entries(baseRawData).forEach(([name, memberData]) => {
+    const taskMapSet = new Set<string>();
+    if (memberData.tasks) {
+      memberData.tasks.forEach((task) => {
+        taskMapSet.add(task.taskKey);
+      });
+    }
 
-    // Collect all tasks from base data
-    Object.values(baseRawData).forEach(memberData => {
-      if (memberData.tasks) {
-        allBaseTasks.push(...memberData.tasks);
-      }
+    baseTaskMap.set(name, taskMapSet);
+  });
+
+  Object.entries(processedData).forEach(([name, memberData]) => {
+    const { tasks } = memberData;
+
+    const typedTasks: Task[] = tasks.map((task) => {
+      const isAdded =
+        !baseTaskMap.has(task.taskKey) && newTaskMap.has(task.taskKey);
+      const isDeleted =
+        baseTaskMap.has(task.taskKey) && !newTaskMap.has(task.taskKey);
+
+      const type: TaskType =
+        !isAdded && !isDeleted
+          ? TaskType.BASE
+          : isAdded
+            ? TaskType.NEW
+            : TaskType.REMOVED;
+
+      return {
+        ...task,
+        type,
+      };
     });
 
-    // Collect all tasks from new data
-    Object.values(newRawData).forEach(memberData => {
-      if (memberData.tasks) {
-        allNewTasks.push(...memberData.tasks);
-      }
-    });
-
-    // Find added tasks (in new data but not in base data)
-    const addedTasks = allNewTasks.filter(newTask =>
-      !allBaseTasks.some(baseTask => baseTask.taskKey === newTask.taskKey)
-    );
-
-    // Find removed tasks (in base data but not in new data)
-    const removedTasks = allBaseTasks.filter(baseTask =>
-      !allNewTasks.some(newTask => newTask.taskKey === baseTask.taskKey)
-    );
-
-    return {
-      ...processedData,
-      addedTasks,
-      removedTasks
-    };
-  }
+    processedData[name].tasks = typedTasks;
+  });
 
   return processedData;
+}
+
+export function getSprintComparison(): SprintComparisonData {
+  const newProcessedData = getWorkloadData();
+
+  const sprintPath = path.join(process.cwd(), "sprint.json");
+  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
+  let { base: baseRawData } = sprintRawData as {
+    new?: WorkloadData;
+    base: WorkloadData;
+  };
+
+  return {
+    base: baseRawData,
+    new: newProcessedData,
+  };
 }
