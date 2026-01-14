@@ -1,4 +1,9 @@
-import { ProcessedWorkloadData, SprintComparisonData, Task } from "../use-cases/getWorkloadData";
+import {
+  ProcessedWorkloadData,
+  SprintComparisonData,
+  Task,
+  TaskType,
+} from "../use-cases/getWorkloadData";
 
 function getTaskStatusClass(status: string): string {
   // Map status to CSS class
@@ -21,7 +26,7 @@ interface TimeDistribution {
 }
 
 function calculateTimeDistribution(
-  tasks: { [taskId: string]: Task },
+  tasks: Task[],
   availableWorkload: number,
 ): TimeDistribution {
   const distribution: TimeDistribution = {
@@ -32,7 +37,7 @@ function calculateTimeDistribution(
     total: 0,
   };
 
-  Object.values(tasks).forEach((task) => {
+  tasks.forEach((task) => {
     if (task.testWorkload > 0) {
       const taskWorkload = task.testWorkload;
       if (["Готово к релизу", "Пилот", "Завершено"].includes(task.status)) {
@@ -721,7 +726,7 @@ export function generateWorkloadTable(
 export function generateSprintComparisonTable(
   comparisonData: SprintComparisonData,
 ): string {
-  const { base, new: newData, changes } = comparisonData;
+  const { base, new: newData } = comparisonData;
 
   // Calculate totals for both states
   const baseTotals = Object.values(base).reduce(
@@ -1197,33 +1202,16 @@ export function generateSprintComparisonTable(
                 </div>
             </div>
 
-            <div class="changes-summary">
-                <div class="changes-title">📈 Изменения в спринте</div>
-                <div class="changes-grid">
-                    <div class="change-list added-tasks">
-                        <div class="change-list-title">➕ Добавлено задач: ${changes.added.length}</div>
-                        ${changes.added.map(task => `
-                            <div class="change-item">${task.taskKey}: ${task.summary}</div>
-                        `).join('')}
-                    </div>
-                    <div class="change-list removed-tasks">
-                        <div class="change-list-title">➖ Удалено задач: ${changes.removed.length}</div>
-                        ${changes.removed.map(task => `
-                            <div class="change-item">${task.taskKey}: ${task.summary}</div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
         </div>
 
         <div class="comparison-content">
             <div class="state-column">
                 <h2 style="text-align: center; margin-bottom: 20px; color: #2d3748;">🎯 Начало спринта</h2>
-                ${generateStateContent(base, changes, comparisonData)}
+                ${generateStateContent(base, comparisonData)}
             </div>
             <div class="state-column">
                 <h2 style="text-align: center; margin-bottom: 20px; color: #2d3748;">🏁 Конец спринта</h2>
-                ${generateStateContent(newData, changes, comparisonData)}
+                ${generateStateContent(newData, comparisonData)}
             </div>
         </div>
     </div>
@@ -1250,14 +1238,16 @@ export function generateSprintComparisonTable(
 
 function generateStateContent(
   stateData: ProcessedWorkloadData,
-  changes: { added: Task[]; removed: Task[] },
   comparisonData: SprintComparisonData,
 ): string {
-  let html = '';
+  let html = "";
 
   Object.entries(stateData).forEach(([name, data]) => {
     const availableWidth = data.availableWorkload || 10;
-    const timeDistribution = calculateTimeDistribution(data.tasks, availableWidth);
+    const timeDistribution = calculateTimeDistribution(
+      data.tasks,
+      availableWidth,
+    );
 
     html += `
       <div class="team-member-row">
@@ -1305,11 +1295,11 @@ function generateStateContent(
         </div>
 
         <div class="tasks-dropdown">
-          <button class="dropdown-toggle" onclick="toggleTasks('${name}', '${stateData === comparisonData.base ? 'base' : 'new'}')">
+          <button class="dropdown-toggle" onclick="toggleTasks('${name}', '${stateData === comparisonData.base ? "base" : "new"}')">
             Tasks
             <span class="dropdown-arrow">▼</span>
           </button>
-          <div class="tasks-column" id="tasks-${stateData === comparisonData.base ? 'base' : 'new'}-${name}" style="display: none;">
+          <div class="tasks-column" id="tasks-${stateData === comparisonData.base ? "base" : "new"}-${name}" style="display: none;">
     `;
 
     Object.values(data.tasks).forEach((task) => {
@@ -1318,19 +1308,14 @@ function generateStateContent(
         const statusClass = getTaskStatusClass(task.status);
 
         // Check if task is added or removed
-        const isAddedTask = changes.added.some(
-          (addedTask) => addedTask.taskKey === task.taskKey,
-        );
-        const isRemovedTask = changes.removed.some(
-          (removedTask) => removedTask.taskKey === task.taskKey,
-        );
+        const isAddedTask = task.type === TaskType.NEW;
+        const isRemovedTask = task.type === TaskType.REMOVED;
 
-        let changeClass = '';
-        if (isAddedTask) {
-          changeClass = 'added-task';
-        } else if (isRemovedTask) {
-          changeClass = 'removed-task';
-        }
+        const changeClass = isAddedTask
+          ? "added-task"
+          : isRemovedTask
+            ? "removed-task"
+            : "";
 
         html += `
           <div class="task-item ${changeClass}">
