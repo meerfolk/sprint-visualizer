@@ -1,5 +1,6 @@
-import * as fs from "fs";
-import * as path from "path";
+import { StorageService } from "../infrastructure/storage.interface";
+
+const OBJECT_KEY = "sprint.json";
 
 export enum TaskType {
   BASE = "base",
@@ -37,16 +38,16 @@ export interface SprintComparisonData {
   new: ProcessedWorkloadData;
 }
 
-export function getWorkloadData(
-  showChanges: boolean = true,
-): ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] } {
-  const sprintPath = path.join(process.cwd(), "sprint.json");
+interface SprintData {
+  new?: WorkloadData;
+  base: WorkloadData;
+}
 
-  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
-  let { new: newRawData, base: baseRawData } = sprintRawData as {
-    new?: WorkloadData;
-    base: WorkloadData;
-  };
+async function getWorkloadData(
+  sprintRawData: SprintData,
+  showChanges: boolean = true,
+): Promise<ProcessedWorkloadData & { addedTasks?: Task[]; removedTasks?: Task[] }> {
+  let { new: newRawData, base: baseRawData } = sprintRawData;
 
   if (!newRawData) {
     newRawData = baseRawData;
@@ -111,15 +112,12 @@ export function getWorkloadData(
   return processedData;
 }
 
-export function getSprintComparison(): SprintComparisonData {
-  const newProcessedData = getWorkloadData();
+export async function getSprintComparison(storageService: StorageService): Promise<SprintComparisonData> {
+  const sprintRawDataText = await storageService.getObject(OBJECT_KEY);
+  const sprintRawData: SprintData = JSON.parse(sprintRawDataText);
 
-  const sprintPath = path.join(process.cwd(), "sprint.json");
-  const sprintRawData = JSON.parse(fs.readFileSync(sprintPath, "utf8"));
-  let { base: baseRawData } = sprintRawData as {
-    new?: WorkloadData;
-    base: WorkloadData;
-  };
+  let { base: baseRawData } = sprintRawData;
+  const newProcessedData = await getWorkloadData(sprintRawData);
 
   return {
     base: baseRawData,

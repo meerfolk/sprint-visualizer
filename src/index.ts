@@ -1,12 +1,14 @@
 import Fastify from "fastify";
 import { getConfig } from "./config";
-import { getWorkloadData, getSprintComparison } from "./use-cases/getWorkloadData";
+import { getSprintComparison } from "./use-cases/getWorkloadData";
 import { errorHandler } from "./plugins/errorHandler";
 import { generateSprintComparisonTable } from "./templates/workloadTable";
 import fastifyStatic from "@fastify/static";
 import * as path from "path";
+import { BunS3StorageService } from "./infrastructure/s3/bun-s3-storage-service";
 
 const config = getConfig();
+const storageService = new BunS3StorageService(config.s3Config);
 
 const fastify = Fastify({
   logger: {
@@ -22,13 +24,13 @@ fastify.register(fastifyStatic, {
   prefix: "/",
 });
 
-fastify.get("/", async (request, reply) => {
-  const comparisonData = getSprintComparison();
+fastify.get("/", async (_request, reply) => {
+  const comparisonData = await getSprintComparison(storageService);
   const html = generateSprintComparisonTable(comparisonData);
   return reply.type("text/html").send(html);
 });
 
-fastify.get("/health", async (request, reply) => {
+fastify.get("/health", async () => {
   return { status: "ok", timestamp: new Date().toISOString() };
 });
 
